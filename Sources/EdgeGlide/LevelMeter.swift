@@ -68,7 +68,7 @@ final class LevelGlow: NSView {
     }
 }
 
-final class LevelMeter: HUDSurface {
+final class LevelMeter: NSView {
     private let amber = NSColor(srgbRed: 1, green: 0.62, blue: 0.21, alpha: 1)
     private let ivory = NSColor(srgbRed: 1, green: 0.91, blue: 0.72, alpha: 1)
     private let silver = NSColor(srgbRed: 0.84, green: 0.91, blue: 0.94, alpha: 1)
@@ -81,6 +81,11 @@ final class LevelMeter: HUDSurface {
     private var travel: CGFloat { bounds.height - 52 }
 
     var indicatorY: CGFloat { base + travel * (level ?? 0) }
+
+    var contour: RailContour {
+        RailContour(body: bounds.insetBy(dx: RailContour.clearance, dy: 0),
+                    markerY: level == nil ? nil : indicatorY, edge: edge)
+    }
 
     func update(_ level: CGFloat?, control: Control, edge: Edge) {
         guard self.level != level || self.control != control || self.edge != edge || symbolName == nil
@@ -118,7 +123,7 @@ final class LevelMeter: HUDSurface {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        super.draw(dirtyRect)
+        drawGlassSurface()
         switch control {
         case .brightness: drawBrightness()
         case .volume: drawVolume()
@@ -126,16 +131,59 @@ final class LevelMeter: HUDSurface {
         drawIcon()
     }
 
+    private func drawGlassSurface() {
+        guard let context = NSGraphicsContext.current?.cgContext,
+              let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) else { return }
+        let contour = self.contour
+        let profile = contour.outline(inset: 0.65)
+        let body = contour.body
+        let upper = NSColor(srgbRed: 0.19, green: 0.20, blue: 0.23, alpha: 0.48)
+        let lower = NSColor(srgbRed: 0.07, green: 0.085, blue: 0.10, alpha: 0.77)
+        let glass = CGGradient(colorsSpace: colorSpace, colors: [lower.cgColor, upper.cgColor] as CFArray,
+                               locations: nil)
+
+        context.saveGState()
+        context.addPath(profile)
+        context.clip()
+        if let glass {
+            context.drawLinearGradient(glass, start: CGPoint(x: body.minX, y: body.minY),
+                                       end: CGPoint(x: body.maxX, y: body.maxY), options: [])
+        }
+        context.restoreGState()
+
+        let rimTop = control == .brightness
+            ? ivory.withAlphaComponent(0.30 + 0.55 * (level ?? 0))
+            : silver.withAlphaComponent(0.30)
+        let rimBottom = silver.withAlphaComponent(0.23)
+        let rim = CGGradient(colorsSpace: colorSpace, colors: [rimBottom.cgColor, rimTop.cgColor] as CFArray,
+                             locations: nil)
+
+        context.saveGState()
+        context.setLineWidth(0.95)
+        context.addPath(profile)
+        context.replacePathWithStrokedPath()
+        context.clip()
+        if let rim {
+            context.drawLinearGradient(rim, start: CGPoint(x: body.midX, y: body.minY),
+                                       end: CGPoint(x: body.midX, y: body.maxY), options: [])
+        }
+        if let markerY = contour.markerY {
+            let color = control == .brightness ? ivory : silver
+            let gleam = CGGradient(colorsSpace: colorSpace, colors: [
+                color.withAlphaComponent(0.83).cgColor, color.withAlphaComponent(0).cgColor
+            ] as CFArray, locations: nil)
+            if let gleam {
+                let x = edge == .left ? body.maxX + contour.inwardBulge : body.minX - contour.inwardBulge
+                let center = CGPoint(x: x, y: markerY + 2)
+                context.drawRadialGradient(gleam, startCenter: center, startRadius: 0,
+                                           endCenter: center, endRadius: 15, options: [])
+            }
+        }
+        context.restoreGState()
+    }
+
     private func drawBrightness() {
         let intensity = level ?? 0
-        let outer = bounds.insetBy(dx: 0.8, dy: 0.8)
-        let inner = outer.insetBy(dx: 0.95, dy: 0.95)
-        let rim = NSBezierPath(roundedRect: outer, xRadius: outer.width / 2, yRadius: outer.width / 2)
-        rim.append(NSBezierPath(roundedRect: inner, xRadius: inner.width / 2, yRadius: inner.width / 2))
-        rim.windingRule = .evenOdd
-        NSGradient(starting: silver.withAlphaComponent(0.24),
-                   ending: ivory.withAlphaComponent(0.27 + intensity * 0.67))?.draw(in: rim, angle: 79)
-
         let steps = 12
         for index in 0..<steps {
             let position = CGFloat(index) / CGFloat(steps - 1)
@@ -180,15 +228,12 @@ final class LevelMeter: HUDSurface {
         }
 
         if level != nil {
-            let markerX = edge == .left ? center + 7 : center - 7
-            let marker = NSBezierPath()
-            marker.move(to: NSPoint(x: markerX - 2.3, y: indicatorY))
-            marker.line(to: NSPoint(x: markerX, y: indicatorY + 2.3))
-            marker.line(to: NSPoint(x: markerX + 2.3, y: indicatorY))
-            marker.line(to: NSPoint(x: markerX, y: indicatorY - 2.3))
-            marker.close()
-            NSColor(srgbRed: 0.82, green: 0.96, blue: 1, alpha: 1).setFill()
-            marker.fill()
+            let body = contour.body
+            let markWidth: CGFloat = 13
+            let x = edge == .left ? body.maxX + 2.5 - markWidth : body.minX - 2.5
+            let mark = NSRect(x: x, y: indicatorY - 1.15, width: markWidth, height: 2.3)
+            NSColor(srgbRed: 0.84, green: 0.96, blue: 1, alpha: 1).setFill()
+            NSBezierPath(roundedRect: mark, xRadius: 1.15, yRadius: 1.15).fill()
         }
     }
 

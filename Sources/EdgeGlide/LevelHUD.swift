@@ -7,17 +7,22 @@ final class LevelHUD {
     private static let verticalInset = BoundarySpring.travelLimit + 6
     private static let canvasHeight = meterSize.height + verticalInset * 2
 
-    private let meter = LevelMeter(frame: NSRect(origin: .zero, size: LevelHUD.meterSize))
+    private let meter = LevelMeter(frame: .zero)
+    private let rail = NSView(frame: .zero)
+    private let railMask = CAShapeLayer()
     private let badge = LevelBadge(frame: NSRect(x: 0, y: 0, width: 39, height: 24))
-    private let display = NSView(frame: NSRect(x: 0, y: 0, width: 88, height: LevelHUD.canvasHeight))
-    private let artwork = NSView(frame: NSRect(x: 6, y: 0, width: 76, height: LevelHUD.canvasHeight))
-    private let glow = LevelGlow(frame: NSRect(x: 0, y: 0, width: 76, height: LevelHUD.canvasHeight))
+    private let display = NSView(frame: NSRect(x: 0, y: 0, width: 96, height: LevelHUD.canvasHeight))
+    private let artwork = NSView(frame: NSRect(x: 6, y: 0, width: 84, height: LevelHUD.canvasHeight))
+    private let glow = LevelGlow(frame: NSRect(x: 0, y: 0, width: 84, height: LevelHUD.canvasHeight))
     private lazy var meterGlass = glass(around: meter)
     private lazy var badgeGlass = glass(around: badge)
     private lazy var panel: NSPanel = {
         artwork.wantsLayer = true
+        rail.wantsLayer = true
+        rail.layer?.mask = railMask
+        rail.addSubview(meterGlass)
         artwork.addSubview(glow)
-        artwork.addSubview(meterGlass)
+        artwork.addSubview(rail)
         display.addSubview(artwork)
         let panel = NSPanel(
             contentRect: display.frame,
@@ -49,6 +54,7 @@ final class LevelHUD {
     private var isPresented = false
     private var spring = BoundarySpring()
     private var releaseAt: CFTimeInterval?
+    private var maskedContour: RailContour?
 
     func show(_ level: Float?, overflow: Float = 0, for control: Control, at edge: Edge, on screen: NSScreen?) {
         guard let screen = screen ?? NSScreen.main else { return }
@@ -186,17 +192,29 @@ final class LevelHUD {
         let centerX = edge == .left ? size.width / 2 : artwork.bounds.width - size.width / 2
         let y = Self.verticalInset - (spring.boundary == .minimum ? stretch : 0)
         let railFrame = NSRect(x: centerX - width / 2, y: y, width: width, height: size.height + stretch)
-        if meterGlass.frame != railFrame {
-            meterGlass.frame = railFrame
-            meter.frame = NSRect(origin: .zero, size: railFrame.size)
+        let paddedFrame = railFrame.insetBy(dx: -RailContour.clearance, dy: 0)
+        if rail.frame != paddedFrame {
+            rail.frame = paddedFrame
+            meterGlass.frame = rail.bounds
+            meter.frame = rail.bounds
+            let radius = rail.bounds.width / 2
             if #available(macOS 26, *), let nativeGlass = meterGlass as? NSGlassEffectView {
-                nativeGlass.cornerRadius = width / 2
+                nativeGlass.cornerRadius = radius
             } else {
-                meterGlass.layer?.cornerRadius = width / 2
+                meterGlass.layer?.cornerRadius = radius
             }
             meter.needsDisplay = true
         }
         meter.update(displayedLevel, control: control, edge: edge)
+        let contour = meter.contour
+        if maskedContour != contour {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            railMask.frame = rail.bounds
+            railMask.path = contour.outline()
+            CATransaction.commit()
+            maskedContour = contour
+        }
         let markerY = railFrame.minY + meter.indicatorY
 
         let isBrightness = control == .brightness
@@ -213,7 +231,8 @@ final class LevelHUD {
                 artwork.addSubview(badgeGlass)
             }
             badge.update(displayedLevel, control: control)
-            let badgeX = edge == .left ? railFrame.maxX + 6 : railFrame.minX - badge.bounds.width - 6
+            let spacing = contour.inwardBulge + 5
+            let badgeX = edge == .left ? railFrame.maxX + spacing : railFrame.minX - badge.bounds.width - spacing
             let badgeY = markerY - badge.bounds.height / 2
             badgeGlass.setFrameOrigin(NSPoint(x: badgeX, y: badgeY))
         }
