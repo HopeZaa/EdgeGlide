@@ -1,0 +1,4 @@
+.build/
+.swiftpm/
+EdgeGlide.app/
+.DS_Store
