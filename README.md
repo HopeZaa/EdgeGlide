@@ -1,27 +1,27 @@
 # EdgeGlide
 
-แอป macOS สำหรับปรับความสว่างจอและระดับเสียงด้วยขอบแทร็กแพด MacBook ไอคอน EdgeGlide อยู่ในแถบเมนูและทำงานขณะใช้แอปอื่นได้
+EdgeGlide is a macOS menu bar app that adjusts display brightness and volume from the edges of your MacBook trackpad. It works while you use other apps.
 
-## วิธีใช้
+## Usage
 
-อนุญาต EdgeGlide ใน **System Settings → Privacy & Security → Accessibility** (ชื่อ **Device Control and Data Access** ใน macOS รุ่นใหม่) เพื่อให้แอปกันเฉพาะเหตุการณ์เลื่อนขณะใช้ท่าปัดขอบแทร็กแพด หากเพิ่งให้สิทธิ์ ให้เปิดเมนู EdgeGlide เพื่อให้แอปตรวจสิทธิ์ใหม่
+Allow EdgeGlide in **System Settings → Privacy & Security → Accessibility** (called **Device Control and Data Access** on newer versions of macOS). This lets EdgeGlide block scrolling during an edge swipe. If you just granted permission, open the EdgeGlide menu to recheck it.
 
-1. เปิด `EdgeGlide.app` เพื่อเริ่มใช้งาน หรือคลิกไอคอน EdgeGlide หากแอปทำงานอยู่แล้ว
-2. วาง **สองนิ้ว** ใกล้ขอบซ้ายหรือขวาด้านเดียวกัน แล้วปัดขึ้นเพื่อเพิ่มหรือปัดลงเพื่อลด แถบระดับ Liquid Glass จะแสดงข้างจอ เคอร์เซอร์จะอยู่กับที่ และหน้าต่างด้านหลังจะหยุดเลื่อนจนจบท่าปัด
-   - **ขอบซ้าย** ปรับความสว่างจอในตัว
-   - **ขอบขวา** ปรับระดับเสียงของอุปกรณ์ส่งเสียงที่ macOS กำลังใช้
-   - แถบความสว่างมีช่องสีอำพันและแสงฟุ้งตามระดับ ส่วนแถบเสียงมีคลื่นสีทองแดงบนขีดสเกลพร้อมตัวเลขเปอร์เซ็นต์ที่เลื่อนตามระดับ
-   - เมื่อปัดต่อที่ 0% หรือ 100% แถบจะยืดตามแรงปัดและเด้งคืนเมื่อหยุดหรือยกนิ้ว
-3. จากไอคอนในแถบเมนู คุณสามารถหยุดรับท่าปัด สลับขอบ หรือจัดการตัวเลือก **เปิดตอนเข้าสู่ระบบ** หาก EdgeGlide ยังไม่อยู่ในรายการเปิดอัตโนมัติ ให้เพิ่ม `EdgeGlide.app` ใน **System Settings → General → Login Items → Open at Login**
+1. Open `EdgeGlide.app`, or click its menu bar icon if it is already running.
+2. Place **two fingers** near the same edge of the trackpad. Swipe up to increase the level or down to decrease it. A Liquid Glass meter appears at the side of the screen. The pointer stays in place, and the window underneath it stops scrolling until the swipe ends.
+   - **Left edge** adjusts the built-in display brightness.
+   - **Right edge** adjusts the volume of the audio output device macOS is using.
+   - The brightness meter uses amber segments with a soft glow. The volume meter uses a copper wave across its tick marks and a percentage readout that follows the current level.
+   - Keep swiping at 0% or 100% and the meter stretches with the swipe. It springs back when you pause or lift your fingers.
+3. Use the menu bar icon to pause gestures, swap the edges, or manage the login setting. If EdgeGlide is missing from the login list, add `EdgeGlide.app` in **System Settings → General → Login Items → Open at Login**.
 
-## สร้างแอป
+## Build
 
-ต้องใช้ Xcode หรือ Command Line Tools ที่มาพร้อม macOS 26 SDK ขึ้นไป แอปทำงานบน macOS 13 ขึ้นไปและใช้ Liquid Glass บน macOS 26 ขึ้นไป รันคำสั่งต่อไปนี้จากโฟลเดอร์โปรเจกต์เพื่อสร้าง `EdgeGlide.app`
+You need Xcode or Command Line Tools with the macOS 26 SDK or later. EdgeGlide runs on macOS 13 or later and uses Liquid Glass on macOS 26 or later. Run this command from the project folder to build `EdgeGlide.app`.
 
 ```sh
 ./build.sh
 ```
 
-หากมีใบรับรองสำหรับเซ็นแอปบนเครื่อง ให้ระบุชื่อหรือรหัสใบรับรองผ่าน `EDGEGLIDE_SIGN_IDENTITY` ตอนสร้าง การใช้ใบรับรองเดิมช่วยให้ macOS จดจำสิทธิ์เดิมเมื่ออัปเดต
+If you have a local code-signing certificate, set `EDGEGLIDE_SIGN_IDENTITY` to its name or ID when building. Reusing the same certificate helps macOS retain permissions across updates.
 
-รองรับแทร็กแพดและจอในตัวของ MacBook ระดับเสียงปรับได้กับอุปกรณ์ที่เปิดให้ macOS ควบคุมเสียง EdgeGlide ใช้เฟรมเวิร์กภายในของ macOS สำหรับตำแหน่งนิ้วและความสว่าง จึงอาจต้องอัปเดตเมื่อ macOS เปลี่ยนเฟรมเวิร์กเหล่านี้
+EdgeGlide supports the built-in MacBook trackpad and display. Volume control works with output devices that let macOS adjust their volume. EdgeGlide uses private macOS frameworks to read finger positions and adjust brightness. Changes to those frameworks may require an EdgeGlide update.
