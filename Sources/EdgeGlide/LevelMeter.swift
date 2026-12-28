@@ -78,7 +78,7 @@ final class LevelMeter: HUDSurface {
     private var symbolName: String?
     private var symbol: NSImage?
     private let base: CGFloat = 32
-    private let travel: CGFloat = 96
+    private var travel: CGFloat { bounds.height - 52 }
 
     var indicatorY: CGFloat { base + travel * (level ?? 0) }
 

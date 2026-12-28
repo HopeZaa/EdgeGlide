@@ -14,6 +14,17 @@ enum Control {
     }
 }
 
+struct LevelAdjustment {
+    let level: Float
+    let overflow: Float
+
+    init(current: Float, delta: Float) {
+        let requested = current + delta
+        level = min(1, max(0, requested))
+        overflow = requested - level
+    }
+}
+
 extension NSScreen {
     var displayID: CGDirectDisplayID? {
         (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
@@ -47,19 +58,19 @@ struct ScreenBrightness {
         setBrightness = unsafeBitCast(set, to: SetBrightness.self)
     }
 
-    func adjust(display: CGDirectDisplayID, by delta: Float) -> Float? {
+    func adjust(display: CGDirectDisplayID, by delta: Float) -> LevelAdjustment? {
         var current: Float = 0
         guard getBrightness(display, &current) == 0, current.isFinite else { return nil }
-        let target = min(1, max(0, current + delta))
-        guard target == current || setBrightness(display, target) == 0 else { return nil }
-        return target
+        let adjustment = LevelAdjustment(current: current, delta: delta)
+        guard adjustment.level == current || setBrightness(display, adjustment.level) == 0 else { return nil }
+        return adjustment
     }
 }
 
 enum OutputVolume {
     private static let system = AudioObjectID(kAudioObjectSystemObject)
 
-    static func adjust(by delta: Float) -> Float? {
+    static func adjust(by delta: Float) -> LevelAdjustment? {
         let output = address(kAudioHardwarePropertyDefaultOutputDevice, scope: kAudioObjectPropertyScopeGlobal)
         guard let device = read(system, output, as: AudioDeviceID(0)),
               device != kAudioObjectUnknown else { return nil }
@@ -76,14 +87,14 @@ enum OutputVolume {
                   scalar.isFinite else { continue }
 
             let current = isMuted ? 0 : scalar
-            let target = min(1, max(0, current + delta))
-            guard target != current else { return current }
-            guard write(device, property, value: target) else { continue }
+            let adjustment = LevelAdjustment(current: current, delta: delta)
+            guard adjustment.level != current else { return adjustment }
+            guard write(device, property, value: adjustment.level) else { continue }
             if isMuted, !write(device, mute, value: UInt32(0)) {
                 _ = write(device, property, value: scalar)
                 return nil
             }
-            return target
+            return adjustment
         }
         return nil
     }

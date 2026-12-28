@@ -232,6 +232,7 @@ private final class MenuBarController: NSObject, NSApplicationDelegate, NSMenuDe
         gesture.reset()
         scrollShield.setCapturing(false)
         cursor.release()
+        levelHUD.endGesture()
     }
 
     private func control(for edge: Edge) -> Control {
@@ -245,23 +246,28 @@ private final class MenuBarController: NSObject, NSApplicationDelegate, NSMenuDe
             return
         }
 
+        let wasSliding = gesture.isSliding
         let change = gesture.receive(frame)
         scrollShield.setCapturing(gesture.isCapturing, frameTime: frame.time)
         cursor.update(active: gesture.isSliding, frameTime: frame.time)
+        if wasSliding && !gesture.isSliding {
+            levelHUD.endGesture()
+        }
         guard let change else { return }
 
         let control = control(for: change.edge)
-        let level: Float?
+        let adjustment: LevelAdjustment?
         let screen: NSScreen?
         switch control {
         case .brightness:
             screen = NSScreen.builtInDisplay
-            level = screen?.displayID.flatMap { brightness?.adjust(display: $0, by: change.verticalTravel * 1.4) }
+            adjustment = screen?.displayID.flatMap { brightness?.adjust(display: $0, by: change.verticalTravel * 1.4) }
         case .volume:
             screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }
-            level = OutputVolume.adjust(by: change.verticalTravel * 1.4)
+            adjustment = OutputVolume.adjust(by: change.verticalTravel * 1.4)
         }
-        levelHUD.show(level, for: control, at: change.edge, on: screen)
+        levelHUD.show(adjustment?.level, overflow: adjustment?.overflow ?? 0,
+                      for: control, at: change.edge, on: screen)
     }
 
     private func makeIcon() -> NSImage {

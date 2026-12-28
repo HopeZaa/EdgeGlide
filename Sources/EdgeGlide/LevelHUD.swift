@@ -3,11 +3,15 @@ import QuartzCore
 
 @MainActor
 final class LevelHUD {
-    private let meter = LevelMeter(frame: NSRect(x: 0, y: 0, width: 26, height: 148))
+    private static let meterSize = NSSize(width: 26, height: 148)
+    private static let verticalInset = BoundarySpring.travelLimit + 6
+    private static let canvasHeight = meterSize.height + verticalInset * 2
+
+    private let meter = LevelMeter(frame: NSRect(origin: .zero, size: LevelHUD.meterSize))
     private let badge = LevelBadge(frame: NSRect(x: 0, y: 0, width: 39, height: 24))
-    private let display = NSView(frame: NSRect(x: 0, y: 0, width: 88, height: 158))
-    private let artwork = NSView(frame: NSRect(x: 6, y: 0, width: 76, height: 158))
-    private let glow = LevelGlow(frame: NSRect(x: 0, y: 0, width: 76, height: 158))
+    private let display = NSView(frame: NSRect(x: 0, y: 0, width: 88, height: LevelHUD.canvasHeight))
+    private let artwork = NSView(frame: NSRect(x: 6, y: 0, width: 76, height: LevelHUD.canvasHeight))
+    private let glow = LevelGlow(frame: NSRect(x: 0, y: 0, width: 76, height: LevelHUD.canvasHeight))
     private lazy var meterGlass = glass(around: meter)
     private lazy var badgeGlass = glass(around: badge)
     private lazy var panel: NSPanel = {
@@ -43,8 +47,10 @@ final class LevelHUD {
     private var displayedLevel: CGFloat?
     private var opacity: CGFloat = 0
     private var isPresented = false
+    private var spring = BoundarySpring()
+    private var releaseAt: CFTimeInterval?
 
-    func show(_ level: Float?, for control: Control, at edge: Edge, on screen: NSScreen?) {
+    func show(_ level: Float?, overflow: Float = 0, for control: Control, at edge: Edge, on screen: NSScreen?) {
         guard let screen = screen ?? NSScreen.main else { return }
         let panel = self.panel
         refreshRate = max(60, min(120, screen.maximumFramesPerSecond))
@@ -52,8 +58,18 @@ final class LevelHUD {
         self.edge = edge
         self.control = control
         targetLevel = level.map { CGFloat($0) }
+        if isNew {
+            spring = BoundarySpring()
+            releaseAt = nil
+        }
         if isNew || displayedLevel == nil || targetLevel == nil {
             displayedLevel = targetLevel
+        }
+        if level != nil, overflow != 0 {
+            spring.pull(by: overflow)
+            releaseAt = CACurrentMediaTime() + 0.085
+        } else {
+            releaseSpring()
         }
 
         let visible = screen.visibleFrame
@@ -78,11 +94,24 @@ final class LevelHUD {
         RunLoop.main.add(timer, forMode: .common)
     }
 
+    func endGesture() {
+        guard releaseAt != nil else { return }
+        releaseSpring()
+        animate()
+    }
+
+    private func releaseSpring() {
+        releaseAt = nil
+        spring.release()
+    }
+
     func hide() {
         dismissTimer?.invalidate()
         dismissTimer = nil
         isPresented = false
         opacity = 0
+        releaseAt = nil
+        spring = BoundarySpring()
         endAnimation()
         artwork.alphaValue = 0
         display.window?.orderOut(nil)
@@ -99,6 +128,8 @@ final class LevelHUD {
             endAnimation()
             opacity = isPresented ? 1 : 0
             displayedLevel = targetLevel
+            releaseAt = nil
+            spring = BoundarySpring()
             render()
             if !isPresented { panel.orderOut(nil) }
             return
@@ -118,6 +149,10 @@ final class LevelHUD {
         let now = CACurrentMediaTime()
         let elapsed = max(0, now - previousTick)
         previousTick = now
+        if let releaseAt, now >= releaseAt {
+            releaseSpring()
+        }
+        spring.advance(by: elapsed)
 
         let endOpacity: CGFloat = isPresented ? 1 : 0
         opacity = approach(opacity, to: endOpacity, elapsed: elapsed, response: isPresented ? 0.038 : 0.055)
@@ -127,7 +162,7 @@ final class LevelHUD {
         }
         render()
 
-        if opacity == endOpacity, displayedLevel == targetLevel {
+        if opacity == endOpacity, displayedLevel == targetLevel, spring.isAtRest {
             endAnimation()
             if !isPresented { panel.orderOut(nil) }
         }
@@ -145,14 +180,28 @@ final class LevelHUD {
     }
 
     private func render() {
-        let side: CGFloat = edge == .left ? 0 : artwork.bounds.width - meter.bounds.width
-        meterGlass.setFrameOrigin(NSPoint(x: side, y: 5))
+        let size = Self.meterSize
+        let stretch = max(-11, min(BoundarySpring.travelLimit, spring.displacement))
+        let width = size.width - stretch * 0.16
+        let centerX = edge == .left ? size.width / 2 : artwork.bounds.width - size.width / 2
+        let y = Self.verticalInset - (spring.boundary == .minimum ? stretch : 0)
+        let railFrame = NSRect(x: centerX - width / 2, y: y, width: width, height: size.height + stretch)
+        if meterGlass.frame != railFrame {
+            meterGlass.frame = railFrame
+            meter.frame = NSRect(origin: .zero, size: railFrame.size)
+            if #available(macOS 26, *), let nativeGlass = meterGlass as? NSGlassEffectView {
+                nativeGlass.cornerRadius = width / 2
+            } else {
+                meterGlass.layer?.cornerRadius = width / 2
+            }
+            meter.needsDisplay = true
+        }
         meter.update(displayedLevel, control: control, edge: edge)
+        let markerY = railFrame.minY + meter.indicatorY
 
         let isBrightness = control == .brightness
         glow.update(level: isBrightness ? displayedLevel : nil, at: NSPoint(
-            x: meterGlass.frame.midX + (edge == .left ? 5 : -5),
-            y: meterGlass.frame.minY + meter.indicatorY
+            x: railFrame.midX + (edge == .left ? 5 : -5), y: markerY
         ))
 
         if isBrightness, displayedLevel != nil {
@@ -164,8 +213,8 @@ final class LevelHUD {
                 artwork.addSubview(badgeGlass)
             }
             badge.update(displayedLevel, control: control)
-            let badgeX = edge == .left ? meterGlass.frame.maxX + 6 : meterGlass.frame.minX - 45
-            let badgeY = meterGlass.frame.minY + meter.indicatorY - badge.bounds.height / 2
+            let badgeX = edge == .left ? railFrame.maxX + 6 : railFrame.minX - badge.bounds.width - 6
+            let badgeY = markerY - badge.bounds.height / 2
             badgeGlass.setFrameOrigin(NSPoint(x: badgeX, y: badgeY))
         }
 
