@@ -25,3 +25,5 @@ You need Xcode or Command Line Tools with the macOS 26 SDK or later. EdgeGlide r
 If you have a local code-signing certificate, set `EDGEGLIDE_SIGN_IDENTITY` to its name or ID when building. Reusing the same certificate helps macOS retain permissions across updates.
 
 EdgeGlide supports the built-in MacBook trackpad and display. Volume control works with output devices that let macOS adjust their volume. EdgeGlide uses private macOS frameworks to read finger positions and adjust brightness. Changes to those frameworks may require an EdgeGlide update.
+
+Maintained by [HopeZaa](https://github.com/HopeZaa).
