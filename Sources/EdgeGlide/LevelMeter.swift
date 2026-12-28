@@ -61,12 +61,17 @@ final class LevelGlow: NSView {
         guard intensity > 0.002, let gradient,
               let context = NSGraphicsContext.current?.cgContext else { return }
 
+        let radius = 22 + intensity * 19
+        let horizontal = min(radius * 0.74, min(center.x - bounds.minX, bounds.maxX - center.x) - 2)
+        let vertical = min(radius, min(center.y - bounds.minY, bounds.maxY - center.y) - 2)
+        guard horizontal > 0, vertical > 0 else { return }
+
         context.saveGState()
         context.setAlpha(intensity * 0.91)
         context.translateBy(x: center.x, y: center.y)
-        context.scaleBy(x: 0.74, y: 1)
+        context.scaleBy(x: horizontal / radius, y: vertical / radius)
         context.drawRadialGradient(gradient, startCenter: .zero, startRadius: 0,
-                                   endCenter: .zero, endRadius: 22 + intensity * 19, options: [])
+                                   endCenter: .zero, endRadius: radius, options: [])
         context.restoreGState()
     }
 }

@@ -4,20 +4,25 @@ import QuartzCore
 @MainActor
 final class LevelHUD {
     private static let meterSize = NSSize(width: 26, height: 148)
-    private static let verticalInset = BoundarySpring.travelLimit + 6
-    private static let canvasHeight = meterSize.height + verticalInset * 2
+    private static let verticalInset = BoundarySpring.travelLimit + 24
+    private static let artworkInset: CGFloat = 13
+    private static let artworkWidth: CGFloat = 84
+    private static let canvasSize = NSSize(width: artworkWidth + artworkInset * 2,
+                                           height: meterSize.height + verticalInset * 2)
 
     private let meter = LevelMeter(frame: .zero)
     private let badge = LevelBadge(frame: NSRect(x: 0, y: 0, width: 39, height: 24))
-    private let display = NSView(frame: NSRect(x: 0, y: 0, width: 96, height: LevelHUD.canvasHeight))
-    private let artwork = NSView(frame: NSRect(x: 6, y: 0, width: 84, height: LevelHUD.canvasHeight))
-    private let glow = LevelGlow(frame: NSRect(x: 0, y: 0, width: 84, height: LevelHUD.canvasHeight))
+    private let display = NSView(frame: NSRect(origin: .zero, size: LevelHUD.canvasSize))
+    private let artwork = NSView(frame: NSRect(x: LevelHUD.artworkInset, y: 0, width: LevelHUD.artworkWidth,
+                                               height: LevelHUD.canvasSize.height))
+    private let glow = LevelGlow(frame: NSRect(origin: .zero, size: LevelHUD.canvasSize))
     private lazy var meterGlass = glass(around: meter)
     private lazy var badgeGlass = glass(around: badge)
     private lazy var panel: NSPanel = {
         artwork.wantsLayer = true
-        artwork.addSubview(glow)
+        glow.wantsLayer = true
         artwork.addSubview(meterGlass)
+        display.addSubview(glow)
         display.addSubview(artwork)
         let panel = NSPanel(
             contentRect: display.frame,
@@ -29,7 +34,7 @@ final class LevelHUD {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.hasShadow = true
+        panel.hasShadow = false
         panel.ignoresMouseEvents = true
         panel.hidesOnDeactivate = false
         panel.isExcludedFromWindowsMenu = true
@@ -59,6 +64,7 @@ final class LevelHUD {
         self.control = control
         targetLevel = level.map { CGFloat($0) }
         if isNew {
+            panel.hasShadow = control == .volume
             spring = BoundarySpring()
             releaseAt = nil
         }
@@ -74,7 +80,7 @@ final class LevelHUD {
 
         let visible = screen.visibleFrame
         let size = display.frame.size
-        let x = edge == .left ? visible.minX + 7 : visible.maxX - size.width - 7
+        let x = edge == .left ? visible.minX : visible.maxX - size.width
         restingOrigin = NSPoint(x: x, y: visible.midY - size.height / 2)
         isPresented = true
         if panel.frame.origin != restingOrigin {
@@ -201,10 +207,6 @@ final class LevelHUD {
         let markerY = railFrame.minY + meter.indicatorY
 
         let isBrightness = control == .brightness
-        glow.update(level: isBrightness ? displayedLevel : nil, at: NSPoint(
-            x: railFrame.midX + (edge == .left ? 5 : -5), y: markerY
-        ))
-
         if isBrightness, displayedLevel != nil {
             if badgeGlass.superview != nil {
                 badgeGlass.removeFromSuperview()
@@ -221,8 +223,13 @@ final class LevelHUD {
         }
 
         let direction: CGFloat = edge == .left ? -1 : 1
-        artwork.setFrameOrigin(NSPoint(x: 6 + direction * 6 * (1 - opacity), y: 0))
+        let artworkX = Self.artworkInset + direction * 6 * (1 - opacity)
+        artwork.setFrameOrigin(NSPoint(x: artworkX, y: 0))
         artwork.alphaValue = opacity
+        glow.alphaValue = opacity
+        glow.update(level: isBrightness ? displayedLevel : nil, at: NSPoint(
+            x: artworkX + railFrame.midX + (edge == .left ? 5 : -5), y: markerY
+        ))
     }
 
     private func glass(around content: NSView) -> NSView {
