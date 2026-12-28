@@ -7,12 +7,13 @@ final class LevelHUD {
     private let badge = LevelBadge(frame: NSRect(x: 0, y: 0, width: 39, height: 24))
     private let display = NSView(frame: NSRect(x: 0, y: 0, width: 88, height: 158))
     private let artwork = NSView(frame: NSRect(x: 6, y: 0, width: 76, height: 158))
+    private let glow = LevelGlow(frame: NSRect(x: 0, y: 0, width: 76, height: 158))
     private lazy var meterGlass = glass(around: meter)
     private lazy var badgeGlass = glass(around: badge)
     private lazy var panel: NSPanel = {
         artwork.wantsLayer = true
+        artwork.addSubview(glow)
         artwork.addSubview(meterGlass)
-        artwork.addSubview(badgeGlass)
         display.addSubview(artwork)
         let panel = NSPanel(
             contentRect: display.frame,
@@ -121,7 +122,8 @@ final class LevelHUD {
         let endOpacity: CGFloat = isPresented ? 1 : 0
         opacity = approach(opacity, to: endOpacity, elapsed: elapsed, response: isPresented ? 0.038 : 0.055)
         if let current = displayedLevel, let goal = targetLevel {
-            displayedLevel = approach(current, to: goal, elapsed: elapsed, response: 0.032)
+            let response = control == .brightness ? 0.042 : 0.032
+            displayedLevel = approach(current, to: goal, elapsed: elapsed, response: response)
         }
         render()
 
@@ -145,12 +147,27 @@ final class LevelHUD {
     private func render() {
         let side: CGFloat = edge == .left ? 0 : artwork.bounds.width - meter.bounds.width
         meterGlass.setFrameOrigin(NSPoint(x: side, y: 5))
-        meter.update(displayedLevel, control: control)
+        meter.update(displayedLevel, control: control, edge: edge)
 
-        badge.update(displayedLevel, control: control)
-        let badgeX = edge == .left ? meterGlass.frame.maxX + 6 : meterGlass.frame.minX - 45
-        let badgeY = meterGlass.frame.minY + meter.indicatorY - badge.bounds.height / 2
-        badgeGlass.setFrameOrigin(NSPoint(x: badgeX, y: badgeY))
+        let isBrightness = control == .brightness
+        glow.update(level: isBrightness ? displayedLevel : nil, at: NSPoint(
+            x: meterGlass.frame.midX + (edge == .left ? 5 : -5),
+            y: meterGlass.frame.minY + meter.indicatorY
+        ))
+
+        if isBrightness, displayedLevel != nil {
+            if badgeGlass.superview != nil {
+                badgeGlass.removeFromSuperview()
+            }
+        } else {
+            if badgeGlass.superview == nil {
+                artwork.addSubview(badgeGlass)
+            }
+            badge.update(displayedLevel, control: control)
+            let badgeX = edge == .left ? meterGlass.frame.maxX + 6 : meterGlass.frame.minX - 45
+            let badgeY = meterGlass.frame.minY + meter.indicatorY - badge.bounds.height / 2
+            badgeGlass.setFrameOrigin(NSPoint(x: badgeX, y: badgeY))
+        }
 
         let direction: CGFloat = edge == .left ? -1 : 1
         artwork.setFrameOrigin(NSPoint(x: 6 + direction * 6 * (1 - opacity), y: 0))
@@ -179,122 +196,5 @@ final class LevelHUD {
         glass.layer?.masksToBounds = true
         glass.addSubview(content)
         return glass
-    }
-}
-
-private class HUDSurface: NSView {
-    override func draw(_ dirtyRect: NSRect) {
-        let contour = bounds.insetBy(dx: 0.75, dy: 0.75)
-        let radius = min(contour.width, contour.height) / 2
-        let surface = NSBezierPath(roundedRect: contour, xRadius: radius, yRadius: radius)
-        let light = NSColor(srgbRed: 0.20, green: 0.23, blue: 0.27, alpha: 0.59)
-        let dark = NSColor(srgbRed: 0.07, green: 0.09, blue: 0.12, alpha: 0.82)
-        NSGradient(starting: light, ending: dark)?.draw(in: surface, angle: -90)
-        NSColor.white.withAlphaComponent(0.30).setStroke()
-        surface.lineWidth = 0.7
-        surface.stroke()
-    }
-}
-
-private final class LevelBadge: HUDSurface {
-    private let label = NSTextField(labelWithString: "")
-
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-        label.frame = NSRect(x: 0, y: 4, width: bounds.width, height: bounds.height - 7)
-        label.alignment = .center
-        label.font = .monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
-        label.textColor = NSColor(white: 0.98, alpha: 1)
-        addSubview(label)
-    }
-
-    required init?(coder: NSCoder) { nil }
-
-    func update(_ level: CGFloat?, control: Control) {
-        let title = level.map { "\(Int(($0 * 100).rounded()))%" } ?? "—"
-        if label.stringValue != title {
-            label.stringValue = title
-            label.setAccessibilityLabel(control.title)
-        }
-    }
-}
-
-private final class LevelMeter: HUDSurface {
-    private var level: CGFloat?
-    private var control = Control.volume
-    private var symbolName: String?
-    private var symbol: NSImage?
-    private let base: CGFloat = 32
-    private let trackHeight: CGFloat = 96
-
-    var indicatorY: CGFloat { base + trackHeight * (level ?? 0) }
-
-    func update(_ level: CGFloat?, control: Control) {
-        let name: String
-        if level == nil {
-            name = "exclamationmark"
-        } else if control == .brightness {
-            name = "sun.max.fill"
-        } else {
-            name = level == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill"
-        }
-
-        if symbolName != name {
-            symbolName = name
-            let configuration = NSImage.SymbolConfiguration(pointSize: 11, weight: .medium)
-                .applying(.init(paletteColors: [.white]))
-            symbol = NSImage(systemSymbolName: name, accessibilityDescription: control.title)?
-                .withSymbolConfiguration(configuration)
-        }
-        if self.level != level || self.control != control {
-            self.level = level
-            self.control = control
-            needsDisplay = true
-        }
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        super.draw(dirtyRect)
-        let center = bounds.midX
-        let track = NSRect(x: center - 1.4, y: base, width: 2.8, height: trackHeight)
-        NSColor.white.withAlphaComponent(0.18).setFill()
-        NSBezierPath(roundedRect: track, xRadius: 1.4, yRadius: 1.4).fill()
-
-        for step in 0...8 {
-            let y = base + CGFloat(step) * trackHeight / 8
-            let major = step.isMultiple(of: 4)
-            let width: CGFloat = major ? 4 : 2.5
-            NSColor.white.withAlphaComponent(major ? 0.48 : 0.25).setFill()
-            NSBezierPath(rect: NSRect(x: center + 4, y: y - 0.35, width: width, height: 0.7)).fill()
-            NSBezierPath(rect: NSRect(x: center - 4 - width, y: y - 0.35, width: width, height: 0.7)).fill()
-        }
-
-        if let level {
-            let accent = control == .brightness
-                ? NSColor(srgbRed: 1, green: 0.84, blue: 0.59, alpha: 1)
-                : NSColor(srgbRed: 0.63, green: 0.90, blue: 0.98, alpha: 1)
-            if level > 0 {
-                let fill = NSBezierPath(roundedRect: NSRect(x: track.minX, y: base, width: track.width,
-                                                            height: max(2.8, indicatorY - base)),
-                                        xRadius: 1.4, yRadius: 1.4)
-                NSGradient(starting: accent.withAlphaComponent(0.40), ending: accent)?.draw(in: fill, angle: 90)
-            }
-            let marker = NSBezierPath(roundedRect: NSRect(x: center - 4.5, y: indicatorY - 1.15,
-                                                          width: 9, height: 2.3),
-                                      xRadius: 1.15, yRadius: 1.15)
-            NSGraphicsContext.saveGraphicsState()
-            let glow = NSShadow()
-            glow.shadowColor = accent.withAlphaComponent(0.50)
-            glow.shadowBlurRadius = 4
-            glow.set()
-            accent.setFill()
-            marker.fill()
-            NSGraphicsContext.restoreGraphicsState()
-        }
-
-        if let symbol {
-            symbol.draw(at: NSPoint(x: center - symbol.size.width / 2, y: 15 - symbol.size.height / 2),
-                        from: .zero, operation: .sourceOver, fraction: 0.88)
-        }
     }
 }
