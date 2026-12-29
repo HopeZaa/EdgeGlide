@@ -94,40 +94,40 @@ private final class MenuBarController: NSObject, NSApplicationDelegate, NSMenuDe
 
         let status: String
         if enabled && !scrollShield.isAvailable {
-            status = "ต้องอนุญาต Accessibility เพื่อกันการเลื่อนด้านหลัง"
+            status = "Allow Accessibility to block scrolling during gestures"
         } else if enabled && !tracking {
-            status = "ไม่พบแทร็กแพดในตัว"
+            status = "Built-in trackpad not found"
         } else {
-            status = "ปัดสองนิ้วขึ้นหรือลงตามขอบแทร็กแพด"
+            status = "Swipe up or down with two fingers along a trackpad edge"
         }
         menu.addItem(NSMenuItem(title: status, action: nil, keyEquivalent: ""))
         for edge in [Edge.left, .right] {
-            let side = edge == .left ? "ขอบซ้าย" : "ขอบขวา"
+            let side = edge == .left ? "Left Edge" : "Right Edge"
             let title = "\(side)   ·   \(control(for: edge).title)"
             menu.addItem(NSMenuItem(title: title, action: nil, keyEquivalent: ""))
         }
 
         menu.addItem(.separator())
-        menu.addItem(item("เปิดใช้ท่าปัด", action: #selector(toggleGestures), checked: enabled))
+        menu.addItem(item("Enable Gestures", action: #selector(toggleGestures), checked: enabled))
         if enabled && !scrollShield.isAvailable {
-            menu.addItem(item("เปิดการตั้งค่า Accessibility", action: #selector(openAccessibilitySettings)))
+            menu.addItem(item("Open Accessibility Settings", action: #selector(openAccessibilitySettings)))
         } else if enabled && !tracking {
-            menu.addItem(item("เชื่อมต่อแทร็กแพดอีกครั้ง", action: #selector(retryTrackpad)))
+            menu.addItem(item("Reconnect Trackpad", action: #selector(retryTrackpad)))
         }
-        menu.addItem(item("สลับขอบซ้ายและขวา", action: #selector(toggleEdges), checked: swapped))
+        menu.addItem(item("Swap Left and Right Edges", action: #selector(toggleEdges), checked: swapped))
 
         let loginStatus = loginItem.status
-        menu.addItem(item("เปิดตอนเข้าสู่ระบบ", action: #selector(toggleLogin),
+        menu.addItem(item("Open at Login", action: #selector(toggleLogin),
                           checked: loginStatus == .enabled))
         if loginStatus == .requiresApproval {
-            menu.addItem(item("อนุญาตใน การตั้งค่าระบบ", action: #selector(openLoginSettings)))
+            menu.addItem(item("Allow in System Settings", action: #selector(openLoginSettings)))
         }
         if let loginError {
             menu.addItem(NSMenuItem(title: loginError, action: nil, keyEquivalent: ""))
         }
 
         menu.addItem(.separator())
-        menu.addItem(item("ออกจาก EdgeGlide", action: #selector(quit), key: "q"))
+        menu.addItem(item("Quit EdgeGlide", action: #selector(quit), key: "q"))
     }
 
     private func item(_ title: String, action: Selector, key: String = "", checked: Bool = false) -> NSMenuItem {
@@ -176,7 +176,7 @@ private final class MenuBarController: NSObject, NSApplicationDelegate, NSMenuDe
             default: try loginItem.register()
             }
         } catch {
-            loginError = "ตั้งค่าการเปิดตอนเข้าสู่ระบบไม่สำเร็จ"
+            loginError = "Could not change the Open at Login setting"
             logger.error("Login item configuration failed: \(error.localizedDescription, privacy: .public)")
         }
     }
@@ -225,7 +225,7 @@ private final class MenuBarController: NSObject, NSApplicationDelegate, NSMenuDe
             tracking = false
             levelHUD.hide()
         }
-        statusItem.button?.toolTip = tracking ? "EdgeGlide" : "EdgeGlide · หยุดรับท่าปัด"
+        statusItem.button?.toolTip = tracking ? "EdgeGlide" : "EdgeGlide · Gestures paused"
     }
 
     private func resetGesture() {

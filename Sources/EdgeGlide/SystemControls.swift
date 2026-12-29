@@ -8,8 +8,8 @@ enum Control {
 
     var title: String {
         switch self {
-        case .brightness: "ความสว่าง"
-        case .volume: "ระดับเสียง"
+        case .brightness: "Brightness"
+        case .volume: "Volume"
         }
     }
 }
