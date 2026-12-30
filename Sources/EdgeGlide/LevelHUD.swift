@@ -228,7 +228,7 @@ final class LevelHUD {
         artwork.alphaValue = opacity
         glow.alphaValue = opacity
         glow.update(level: isBrightness ? displayedLevel : nil, at: NSPoint(
-            x: artworkX + railFrame.midX + (edge == .left ? 5 : -5), y: markerY
+            x: artworkX + railFrame.midX + (edge == .left ? 11 : -11), y: markerY
         ))
     }
 

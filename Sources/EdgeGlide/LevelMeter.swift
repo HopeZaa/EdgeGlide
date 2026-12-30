@@ -41,16 +41,17 @@ final class LevelBadge: HUDSurface {
 
 final class LevelGlow: NSView {
     private let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [
-        NSColor(srgbRed: 1, green: 0.77, blue: 0.34, alpha: 1).cgColor,
-        NSColor(srgbRed: 1, green: 0.43, blue: 0.10, alpha: 0.72).cgColor,
-        NSColor(srgbRed: 1, green: 0.25, blue: 0.08, alpha: 0.20).cgColor,
-        NSColor(srgbRed: 1, green: 0.25, blue: 0.08, alpha: 0).cgColor
-    ] as CFArray, locations: [0, 0.30, 0.64, 1])
+        NSColor(srgbRed: 1, green: 0.79, blue: 0.31, alpha: 1).cgColor,
+        NSColor(srgbRed: 1, green: 0.42, blue: 0.06, alpha: 0.85).cgColor,
+        NSColor(srgbRed: 1, green: 0.24, blue: 0.04, alpha: 0.38).cgColor,
+        NSColor(srgbRed: 1, green: 0.17, blue: 0.03, alpha: 0.06).cgColor,
+        NSColor(srgbRed: 1, green: 0.17, blue: 0.03, alpha: 0).cgColor
+    ] as CFArray, locations: [0, 0.27, 0.55, 0.81, 1])
     private var intensity: CGFloat = 0
     private var center = NSPoint.zero
 
     func update(level: CGFloat?, at center: NSPoint) {
-        let intensity = pow(level ?? 0, 0.82)
+        let intensity = pow(level ?? 0, 0.68)
         guard self.intensity != intensity || self.center != center else { return }
         self.intensity = intensity
         self.center = center
@@ -61,13 +62,13 @@ final class LevelGlow: NSView {
         guard intensity > 0.002, let gradient,
               let context = NSGraphicsContext.current?.cgContext else { return }
 
-        let radius = 22 + intensity * 19
-        let horizontal = min(radius * 0.74, min(center.x - bounds.minX, bounds.maxX - center.x) - 2)
+        let radius = 31 + intensity * 27
+        let horizontal = min(radius * 0.82, min(center.x - bounds.minX, bounds.maxX - center.x) - 2)
         let vertical = min(radius, min(center.y - bounds.minY, bounds.maxY - center.y) - 2)
         guard horizontal > 0, vertical > 0 else { return }
 
         context.saveGState()
-        context.setAlpha(intensity * 0.91)
+        context.setAlpha(intensity * 0.97)
         context.translateBy(x: center.x, y: center.y)
         context.scaleBy(x: horizontal / radius, y: vertical / radius)
         context.drawRadialGradient(gradient, startCenter: .zero, startRadius: 0,
@@ -77,10 +78,10 @@ final class LevelGlow: NSView {
 }
 
 final class LevelMeter: HUDSurface {
-    private let amber = NSColor(srgbRed: 1, green: 0.62, blue: 0.21, alpha: 1)
-    private let ivory = NSColor(srgbRed: 1, green: 0.97, blue: 0.84, alpha: 1)
+    private let amber = NSColor(srgbRed: 1, green: 0.59, blue: 0.08, alpha: 1)
+    private let ivory = NSColor(srgbRed: 1, green: 0.98, blue: 0.87, alpha: 1)
     private let silver = NSColor(srgbRed: 0.95, green: 0.92, blue: 0.87, alpha: 1)
-    private let copper = NSColor(srgbRed: 1, green: 0.51, blue: 0.29, alpha: 1)
+    private let copper = NSColor(srgbRed: 1, green: 0.39, blue: 0.12, alpha: 1)
     private var level: CGFloat?
     private var control = Control.volume
     private var edge = Edge.right
@@ -148,7 +149,7 @@ final class LevelMeter: HUDSurface {
             let position = CGFloat(index) / CGFloat(steps - 1)
             let y = base + position * travel
             let fill = min(1, max(0, intensity * CGFloat(steps) - CGFloat(index)))
-            let mix = min(1, 0.17 + position * 0.33 + 0.52 * exp(-abs(position - intensity) * 5))
+            let mix = min(1, 0.10 + position * 0.28 + 0.63 * exp(-abs(position - intensity) * 6))
             let color = amber.blended(withFraction: mix, of: ivory) ?? amber
 
             let bar = NSRect(x: bounds.midX - 6.6, y: y - 2.3, width: 8.5, height: 4.6)
@@ -160,8 +161,8 @@ final class LevelMeter: HUDSurface {
             capsule.fill()
             if fill > 0 {
                 let glow = NSShadow()
-                glow.shadowColor = amber.withAlphaComponent(0.76 * fill)
-                glow.shadowBlurRadius = 5.5
+                glow.shadowColor = amber.withAlphaComponent(0.92 * fill)
+                glow.shadowBlurRadius = 7
                 NSGraphicsContext.saveGraphicsState()
                 glow.set()
                 color.withAlphaComponent(fill).setFill()
@@ -175,7 +176,7 @@ final class LevelMeter: HUDSurface {
         if level != nil {
             let band = NSRect(x: 2.3, y: indicatorY - 16, width: bounds.width - 4.6, height: 32)
                 .intersection(bounds.insetBy(dx: 0, dy: 8))
-            NSGradient(colors: [copper.withAlphaComponent(0), copper.withAlphaComponent(0.24),
+            NSGradient(colors: [copper.withAlphaComponent(0), copper.withAlphaComponent(0.34),
                                 copper.withAlphaComponent(0)])?.draw(in: band, angle: 90)
         }
 
@@ -193,7 +194,7 @@ final class LevelMeter: HUDSurface {
             let y = markY + sin(distance / 4.5) * 1.25 * wave
             let lit = level.map { min(1, max(0, ($0 - fraction) * CGFloat(bars) + 0.66)) } ?? 0
             let color = silver.blended(withFraction: wave * 0.94, of: copper) ?? silver
-            color.withAlphaComponent(0.39 + 0.26 * lit + 0.28 * wave).setFill()
+            color.withAlphaComponent(0.39 + 0.26 * lit + 0.33 * wave).setFill()
             let height: CGFloat = (major ? 1.18 : 0.91) + 0.24 * wave
             let tick = NSRect(x: x, y: y - height / 2, width: width, height: height)
             NSBezierPath(roundedRect: tick, xRadius: height / 2, yRadius: height / 2).fill()
